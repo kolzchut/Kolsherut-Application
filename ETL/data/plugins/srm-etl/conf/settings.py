@@ -20,9 +20,9 @@ GUIDESTAR_PASSWORD = get_env('ETL_GUIDESTAR_PASSWORD')
 GUIDESTAR_API = 'https://www.guidestar.org.il/services/apexrest/api'
 
 GOVMAP_API_KEY = get_env('ETL_GOVMAP_API_KEY')
-GOVMAP_AUTH = 'https://ags.govmap.gov.il/Api/Controllers/GovmapApi/Auth'
+# The API key is approved for this domain, so every request sends it as Origin
 GOVMAP_REQUEST_ORIGIN = 'https://www.kolzchut.org.il'
-GOVMAP_GEOCODE_API = 'https://ags.govmap.gov.il/Api/Controllers/GovmapApi/Geocode'
+GOVMAP_SEARCH_API = 'https://www.govmap.gov.il/api/search-service/api-search'
 
 AIRTABLE_BASE = get_env('ETL_AIRTABLE_BASE')
 AIRTABLE_STAGING_BASE = get_env('ETL_AIRTABLE_STAGING_BASE')
