@@ -61,7 +61,7 @@ All environment variables are read **only** in [src/vars.ts](src/vars.ts); every
 | `EMAIL_NOTIFIER_SENDER_EMAIL` | — | Gmail address used to send notification emails. Email service is disabled when unset. |
 | `EMAIL_NOTIFIER_PASSWORD` | — | App password for the sender address. |
 | `EMAIL_NOTIFIER_RECIPIENT_LIST` | team list | Comma-separated recipients of notification emails. |
-| `EMAIL_INTERVAL_HOURS` | `6` | Batching interval for queued notification emails. |
+| `EMAIL_DIGEST_HOURS` | `24` | How often the error and notification digest is emailed. Nothing is sent when there is nothing to report. |
 | `SITEMAP_MINIMUM_LAST_MODIFIED_FOR_CARDS` | `2026-02-01T09:00:00` | Floor for the `<lastmod>` value in `/sitemap/cards` — cards modified earlier are reported with this date (no card is excluded). |
 
 Elasticsearch **index names are not env vars** — they are pinned per `ENV` in the `indices` map at the top of [src/vars.ts](src/vars.ts) and must be updated there after each reindex.
@@ -69,9 +69,7 @@ Elasticsearch **index names are not env vars** — they are pinned per `ENV` in 
 ## Email notifier
 
 If the `EMAIL_NOTIFIER_*` variables are set, the service sends:
-- **Immediate error emails** — every unhandled route error (via the global error handler) is pushed to a queue and flushed immediately.
-- **Batched notifications** — queued items are flushed every `EMAIL_INTERVAL_HOURS`.
-- **Weekly keep-alive** — in `production` only, a weekly email proving the service is up (also keeps the Gmail app password active).
+- **Digest** — every `EMAIL_DIGEST_HOURS`, one email that counts the unhandled route errors by type (with the first URL of each) and lists queued notifications. Counts are kept in memory, so a pod restart drops them.
 
 ## Local development
 

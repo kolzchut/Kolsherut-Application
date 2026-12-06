@@ -41,8 +41,8 @@ Like the other operators, it is deployed as a job in the **Cronicle** scheduler 
 ### Failure handling
 
 `operator()` → `invoke_on(run, 'Deploy')` (`srm_tools/error_notifier.py`): on any exception it
-e-mails a stack trace to `EMAIL_NOTIFIER_RECIPIENT_LIST` with subject
-`ETL Task - {ENV_NAME} : Deploy Failed`, then re-raises.
+writes an `etl_job_failed` line to the container log, then re-raises so Cronicle marks the
+job as failed and sends its failure email.
 
 ---
 
@@ -55,7 +55,7 @@ e-mails a stack trace to `EMAIL_NOTIFIER_RECIPIENT_LIST` with subject
 | `ETL_AIRTABLE_ALTERNATE_BASE` → `settings.AIRTABLE_ALTERNATE_BASE` | **Source** base (read only) — `deploy` is its only consumer in the plugin |
 | `ETL_AIRTABLE_BASE` → `settings.AIRTABLE_BASE` | **Target** base (read + written) |
 | `DATAFLOWS_AIRTABLE_APIKEY` → `AIRTABLE_API_KEY` | Airtable token (both bases) |
-| `ENV_NAME`, `EMAIL_NOTIFIER_*` | Failure e-mail only |
+| `ENV_NAME` | Failure log line only |
 
 Fixed values: `AIRTABLE_VIEW = 'Grid view'` (both loads), table-name constants
 (`Presets`, `Situations`, `Responses`, `Locations`).

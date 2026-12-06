@@ -170,12 +170,12 @@ Home tab's Active Jobs table. Shift-clicking **Run Now** lets you customize the 
 - **Past runs**: Schedule tab → **History** next to the event lists its completed jobs; click
   one to see its full log and error banner if it failed. **Stats** shows success rate and
   average duration/CPU/memory over the last 50 runs.
-- **Failure emails**: every operator is wrapped by the error notifier
-  ([`srm_tools/error_notifier.py`](data/plugins/srm-etl/srm_tools/error_notifier.py)) — on an
-  exception it emails the stack trace to `EMAIL_NOTIFIER_RECIPIENT_LIST` with the subject
-  `ETL Task - {ENV_NAME} : <task> Failed`, then re-raises so Cronicle also marks the job as
-  failed. The **Test Email Notifier** operator (`operators/test_email_notifier`) exists to
-  verify this channel — it always fails on purpose.
+- **Failure emails**: Cronicle sends `Cronicle Job Failed: <event>` to each event's
+  **Notify on failure** addresses. Every operator is also wrapped by the error notifier
+  ([`srm_tools/error_notifier.py`](data/plugins/srm-etl/srm_tools/error_notifier.py)): on an
+  exception it writes an `etl_job_failed` line to the container log (see `MONITORING.md`),
+  then re-raises so Cronicle marks the job as failed. The **Test Email Notifier** operator
+  (`operators/test_email_notifier`) writes an `etl_job_failed_test` line without failing.
 - **Audit trail**: Admin → **Activity Log** records every schedule edit, run, abort, and login.
 
 ### Reading job results & troubleshooting
