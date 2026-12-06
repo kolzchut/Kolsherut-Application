@@ -23,9 +23,11 @@ export function initEmailService() {
     }
 }
 
-export async function sendEmail({subject, body,additionalRecipientList}:{
+export async function sendEmail({subject, body, html, additionalRecipientList}:{
     subject: string,
     body: string,
+    // Optional HTML version; mail clients that can't show HTML fall back to body
+    html?: string,
     additionalRecipientList?: string[]}
 ): Promise<void> {
     try {
@@ -40,6 +42,7 @@ export async function sendEmail({subject, body,additionalRecipientList}:{
             to: recipients.join(', '),
             subject,
             text: body,
+            html,
         });
         logger.log({service:"Email Service", message:`Email sent`,payload: subject});
     } catch (err) {

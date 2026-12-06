@@ -69,7 +69,7 @@ Elasticsearch **index names are not env vars** — they are pinned per `ENV` in 
 ## Email notifier
 
 If the `EMAIL_NOTIFIER_*` variables are set, the service sends:
-- **Digest** — every `EMAIL_DIGEST_HOURS`, one email that counts the unhandled route errors by type (with the first URL of each) and lists queued notifications. Counts are kept in memory, so a pod restart drops them.
+- **Digest** — every `EMAIL_DIGEST_HOURS`, one HTML email (with a plain-text copy) built in [src/utilities/digestEmail.ts](src/utilities/digestEmail.ts): totals, unhandled route errors by type (count, share, first/last time, top routes), errors by hour of day in Israel time, bot-page (SSR) render count, failures and timings, and queued notifications. It is sent only when there are errors or notifications. Counts are kept in memory, so a pod restart drops them.
 
 ## Local development
 
