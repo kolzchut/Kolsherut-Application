@@ -5,6 +5,10 @@ import {buildDigestHtml, buildDigestSubject, buildDigestText, DigestErrorType, i
 
 const DIGEST_HOURS = vars.email.EMAIL_DIGEST_HOURS;
 const MAX_ERROR_TYPE_LENGTH = 200;
+const BURST_THRESHOLD = vars.email.EMAIL_BURST_THRESHOLD;
+const BURST_WINDOW_MS = vars.email.EMAIL_BURST_MINUTES * 60 * 1000;
+// After a burst email the next one waits an hour, so an outage sends one email and not one per window
+const BURST_COOLDOWN_MS = 60 * 60 * 1000;
 
 // Everything below is mailed together once per digest window, then cleared.
 // It lives in memory, so a pod restart drops the counts collected so far.
@@ -16,6 +20,9 @@ const ssrDurationsMs: Array<number> = [];
 let ssrFailures = 0;
 let windowStart = Date.now();
 let isSending = false;
+// Time and type of each route error in the last burst window, for the immediate alert
+const recentErrors: Array<{at: number, errorType: string}> = [];
+let lastBurstEmailAt = 0;
 
 const sendEmailWhenNoResults = ({fixedSearchQuery, responseId, situationId, by}: {
     fixedSearchQuery: string,
@@ -40,6 +47,30 @@ const addErrorToDigest = (err: unknown, url?: string) => {
     entry.paths.set(route, (entry.paths.get(route) || 0) + 1);
     errorTypes.set(errorType, entry);
     errorsByHour[israelHour(now)]++;
+    trackBurst(now, errorType);
+}
+
+/**
+ * Emails right away when EMAIL_BURST_THRESHOLD route errors arrive within
+ * EMAIL_BURST_MINUTES, at most once an hour. On a normal day errors stay well
+ * below the threshold, so this fires only when something is down.
+ */
+const trackBurst = (now: number, errorType: string) => {
+    recentErrors.push({at: now, errorType});
+    while (recentErrors.length && recentErrors[0].at < now - BURST_WINDOW_MS) recentErrors.shift();
+    if (recentErrors.length < BURST_THRESHOLD || now - lastBurstEmailAt < BURST_COOLDOWN_MS) return;
+    lastBurstEmailAt = now;
+
+    const counts = new Map<string, number>();
+    recentErrors.forEach(({errorType}) => counts.set(errorType, (counts.get(errorType) || 0) + 1));
+    const lines = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([type, count]) => `${count} x ${type}`);
+    const minutes = vars.email.EMAIL_BURST_MINUTES;
+    sendEmail({
+        subject: `Kolsherut ${vars.serverSetups.environment} - Error burst: ${recentErrors.length} errors in ${minutes} minutes`,
+        body: `${recentErrors.length} unhandled route errors in the last ${minutes} minutes (alert threshold: ${BURST_THRESHOLD}).\n`
+            + `No further burst email will be sent for an hour; the daily digest still counts every error.\n\n`
+            + lines.join('\n'),
+    }).catch(e => logger.error({service: "sendTimedEmails", message: "Failed to send error burst email", payload: e}));
 }
 
 /** Records how long one bot page (SSR) took, for the digest's SSR table. */
