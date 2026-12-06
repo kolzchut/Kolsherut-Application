@@ -2,6 +2,7 @@ import puppeteer, {Browser} from 'puppeteer';
 import logger from '../logger/logger';
 import blockedAnalyticsDomains from '../../assets/blockAnalytics.json';
 import vars from '../../vars';
+import {recordSsrRender} from '../../utilities/sendTimedEmails';
 
 let browserInstance: Browser | null = null;
 
@@ -24,6 +25,7 @@ const getBrowser = async (): Promise<Browser> => {
 };
 
 const renderPage = async (url: string): Promise<{ html: string; fail: boolean }> => {
+    const startedAt = Date.now();
     const browser = await getBrowser();
     const page = await browser.newPage();
     let noPage = false;
@@ -65,6 +67,7 @@ const renderPage = async (url: string): Promise<{ html: string; fail: boolean }>
             service: 'SSR Service',
             message: `Successfully rendered page: ${url}`,
         });
+        recordSsrRender(Date.now() - startedAt, true);
 
         return { html: content, fail: noPage };
     } catch (error) {
@@ -73,6 +76,7 @@ const renderPage = async (url: string): Promise<{ html: string; fail: boolean }>
             message: `Failed to render page: ${url}`,
             payload: error,
         });
+        recordSsrRender(Date.now() - startedAt, false);
         throw error;
     } finally {
         await page.close().catch(() => {});
