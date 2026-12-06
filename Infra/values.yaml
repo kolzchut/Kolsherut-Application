@@ -107,7 +107,7 @@ backend:
     VERBOSE: "true"
     LOG_TO_FILE: "true"
     LOG_DURATION: "10"
-    EMAIL_INTERVAL_HOURS: "6"
+    EMAIL_DIGEST_HOURS: "24"
     EMAIL_NOTIFIER_RECIPIENT_LIST: "ariel_ohana@webiks.com,eli.rabby@kolzchut.org.il"
     SITEMAP_MINIMUM_LAST_MODIFIED_FOR_CARDS: "2026-01-19T09:00:00"
 
