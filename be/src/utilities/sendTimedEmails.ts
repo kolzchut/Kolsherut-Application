@@ -1,6 +1,7 @@
 import {sendEmail} from "../services/email/emailService";
 import vars from "../vars";
 import logger from "../services/logger/logger";
+import {buildDigestHtml, buildDigestSubject, buildDigestText, DigestErrorType, israelHour, routeOf} from "./digestEmail";
 
 const DIGEST_HOURS = vars.email.EMAIL_DIGEST_HOURS;
 const MAX_ERROR_TYPE_LENGTH = 200;
@@ -8,8 +9,12 @@ const MAX_ERROR_TYPE_LENGTH = 200;
 // Everything below is mailed together once per digest window, then cleared.
 // It lives in memory, so a pod restart drops the counts collected so far.
 const notifications: Array<string> = [];
-// Route errors counted by "<name>: <message>", with the first URL that hit each one
-const errorCounts = new Map<string, { count: number, exampleUrl: string }>();
+// Route errors grouped by "<name>: <message>"
+const errorTypes = new Map<string, DigestErrorType>();
+const errorsByHour: Array<number> = new Array(24).fill(0);
+const ssrDurationsMs: Array<number> = [];
+let ssrFailures = 0;
+let windowStart = Date.now();
 let isSending = false;
 
 const sendEmailWhenNoResults = ({fixedSearchQuery, responseId, situationId, by}: {
@@ -23,43 +28,60 @@ const sendEmailWhenNoResults = ({fixedSearchQuery, responseId, situationId, by}:
 
 /**
  * Counts a route error for the next digest instead of emailing it right away.
- * Errors with the same name and message are grouped into one line.
+ * Errors with the same name and message are grouped into one row.
  */
 const addErrorToDigest = (err: unknown, url?: string) => {
+    const now = Date.now();
     const errorType = String(err).slice(0, MAX_ERROR_TYPE_LENGTH);
-    const entry = errorCounts.get(errorType);
-    if (entry) entry.count++;
-    else errorCounts.set(errorType, {count: 1, exampleUrl: url || ''});
+    const entry = errorTypes.get(errorType) || {errorType, count: 0, firstAt: now, lastAt: now, paths: new Map<string, number>()};
+    entry.count++;
+    entry.lastAt = now;
+    const route = routeOf(url);
+    entry.paths.set(route, (entry.paths.get(route) || 0) + 1);
+    errorTypes.set(errorType, entry);
+    errorsByHour[israelHour(now)]++;
 }
 
-const buildDigestBody = (errors: Array<[string, { count: number, exampleUrl: string }]>) => {
-    const sections: Array<string> = [];
-    if (errors.length) {
-        const lines = errors.map(([errorType, {count, exampleUrl}]) =>
-            `${count} x ${errorType}\n    first URL: ${exampleUrl}`);
-        sections.push(`Errors in the last ${DIGEST_HOURS} hours, by type:\n${lines.join("\n")}`);
-    }
-    if (notifications.length) {
-        const lines = notifications.map((item, index) => `${index + 1}. ${item}`);
-        sections.push(`Notifications:\n${lines.join("\n")}`);
-    }
-    return sections.join("\n\n");
+/** Records how long one bot page (SSR) took, for the digest's SSR table. */
+const recordSsrRender = (durationMs: number, succeeded: boolean) => {
+    if (succeeded) ssrDurationsMs.push(durationMs);
+    else ssrFailures++;
+}
+
+const resetWindow = () => {
+    errorTypes.clear();
+    errorsByHour.fill(0);
+    ssrDurationsMs.length = 0;
+    ssrFailures = 0;
+    notifications.length = 0;
+    windowStart = Date.now();
 }
 
 const sendDigest = async () => {
-    if (isSending || (!notifications.length && !errorCounts.size)) return;
+    if (isSending) return;
+    if (!notifications.length && !errorTypes.size) {
+        resetWindow();
+        return;
+    }
     isSending = true;
-    const errors = [...errorCounts.entries()].sort((a, b) => b[1].count - a[1].count);
-    const errorTotal = errors.reduce((sum, [, {count}]) => sum + count, 0);
-    const notificationTotal = notifications.length;
+    const data = {
+        environment: vars.serverSetups.environment,
+        windowStart,
+        windowEnd: Date.now(),
+        errors: [...errorTypes.values()].sort((a, b) => b.count - a.count),
+        errorsByHour: [...errorsByHour],
+        ssrDurationsMs,
+        ssrFailures,
+        notifications,
+    };
 
     try {
         await sendEmail({
-            subject: `Kolsherut ${vars.serverSetups.environment} - Digest: ${errorTotal} error${errorTotal === 1 ? '' : 's'}, ${notificationTotal} notification${notificationTotal === 1 ? '' : 's'}`,
-            body: buildDigestBody(errors)
+            subject: buildDigestSubject(data),
+            body: buildDigestText(data),
+            html: buildDigestHtml(data),
         });
-        errorCounts.clear();
-        notifications.length = 0;
+        resetWindow();
     } catch (e) {
         logger.error({service: "sendTimedEmails", message: "Failed to send digest email", payload: e});
     } finally {
@@ -73,4 +95,4 @@ setInterval(() => {
     );
 }, DIGEST_HOURS * 60 * 60 * 1000);
 
-export {sendEmailWhenNoResults, addErrorToDigest}
+export {sendEmailWhenNoResults, addErrorToDigest, recordSsrRender}
