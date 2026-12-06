@@ -1,6 +1,6 @@
+import re
 import requests
 import os
-import json
 
 import dataflows as DF
 
@@ -16,7 +16,55 @@ from srm_tools.logger import logger
 from srm_tools.error_notifier import invoke_on
 
 
-def geocode(session):
+# GovMap names the layer of each result in its id ("address|ADDR|53583187");
+# these are the layers we accept, under the accuracy names the rest of the ETL uses
+GOVMAP_LAYER_ACCURACY = {
+    'ADDR': 'ADDRESS',
+    'POI_MID_POINT': 'POI_MID_POINT',
+    'STREET_MID_POINT': 'STREET_MID_POINT',
+    'LAYER_NEIGHBORHOODS_AREA': 'NEIGHBORHOODS_AREA',
+    'SETL_MID_POINT': 'SETL_MID_POINT',
+}
+GOVMAP_POINT = re.compile(r'POINT\s*\(\s*([-\d.]+)\s+([-\d.]+)\s*\)')
+
+
+def govmap_search(keyword):
+    """Look up a keyword in GovMap's search service.
+
+    Args:
+        keyword: Free-text address or place name.
+
+    Returns:
+        A dict with accuracy, address, x and y (Israeli grid, EPSG:2039), or
+        None when GovMap has no usable result or the call fails, so the caller
+        falls back to Google.
+    """
+    try:
+        resp = requests.post(
+            settings.GOVMAP_SEARCH_API,
+            json=dict(searchText=keyword, language='he', maxResults=1, isAccurate=True, apiKey=settings.GOVMAP_API_KEY),
+            headers=dict(Origin=settings.GOVMAP_REQUEST_ORIGIN, Referer=settings.GOVMAP_REQUEST_ORIGIN + '/'),
+            timeout=30,
+        )
+    except requests.RequestException as e:
+        logger.error(f'GovMap search failed for {keyword!r}: {e}')
+        return None
+    if resp.status_code != 200:
+        logger.error(f'GovMap search failed for {keyword!r}: {resp.status_code} {resp.text[:300]}')
+        return None
+    results = resp.json().get('results') or []
+    if not results:
+        return None
+    result = results[0]
+    layer = (result.get('id') or '').split('|')[1:2]
+    accuracy = GOVMAP_LAYER_ACCURACY.get(layer[0]) if layer else None
+    point = GOVMAP_POINT.search(result.get('centroid') or result.get('shape') or '')
+    if not accuracy or not point:
+        return None
+    return dict(accuracy=accuracy, address=result.get('text'), x=float(point.group(1)), y=float(point.group(2)))
+
+
+def geocode():
     transformer = Transformer.from_crs('EPSG:2039', 'EPSG:4326', always_xy=True)
     def func(row):
         keyword = row.get('alternate_address') or row.get('id')
@@ -32,33 +80,12 @@ def geocode(session):
             row['resolved_address'] = 'שירות ארצי'
             return
 
-        if pluscode:
-            resp = dict(status='plus')
-        else:
-            geocode_req = dict(
-                keyword=keyword, type=0,
-            )
-            resp = session.post(settings.GOVMAP_GEOCODE_API, json=geocode_req)
-            if resp.status_code not in (200, 404):
-                logger.error(f'{geocode_req}')
-                logger.error(f'{resp.status_code}: {resp.content}')
-                assert False
-            try:
-                resp = resp.json()
-            except json.decoder.JSONDecodeError:
-                resp = dict(status=None, errorCode=None)
-
-        if resp['status'] == 0 and resp['errorCode'] == 0:
-            assert 'data' in resp and len(resp['data']) > 0, str(resp)
-            resp = resp['data'][0]
-            assert resp['ResultType'] in (1, ), str(resp)
-            accuracy = resp['DescLayerID'].replace('NEW', '').strip('_')
-            assert accuracy in (
-                'POI_MID_POINT', 'ADDR_V1', 'NEIGHBORHOODS_AREA', 'SETL_MID_POINT', 'STREET_MID_POINT', 'ADDRESS_POINT', 'ADDRESS'), str(resp)
-            row['accuracy'] = accuracy
+        found = None if pluscode else govmap_search(keyword)
+        if found:
+            row['accuracy'] = found['accuracy']
             row['provider'] = 'govmap'
-            row['resolved_address'] = resp['ResultLable']
-            row['resolved_lon'], row['resolved_lat'] = transformer.transform(resp['X'], resp['Y'])
+            row['resolved_address'] = found['address']
+            row['resolved_lon'], row['resolved_lat'] = transformer.transform(found['x'], found['y'])
 
         if any(row.get(f) is None for f in ('resolved_lat', 'resolved_lon', 'resolved_address')) \
             or row.get('accuracy') not in ACCURATE_TYPES:
@@ -106,37 +133,6 @@ def geocode(session):
             row['resolved_address'] = row['resolved_address'].replace(' | ', ', ')
     return func
 
-def get_session():
-    try:
-        token = settings.GOVMAP_API_KEY
-        auth_data = dict(
-            api_token=token, user_token='', domain=settings.GOVMAP_REQUEST_ORIGIN, token=''
-        )
-        headers = dict(
-            auth_data=json.dumps(auth_data),
-            Origin=settings.GOVMAP_REQUEST_ORIGIN,
-            Referer=settings.GOVMAP_REQUEST_ORIGIN,
-        )
-
-        resp = requests.post(settings.GOVMAP_AUTH,
-                        json=dict(),
-                        headers=headers)
-        # print(resp.status_code)
-        # print(resp.content)
-        headers = dict(
-            auth_data=json.dumps(resp.json()),
-            Origin=settings.GOVMAP_REQUEST_ORIGIN,
-            Referer=settings.GOVMAP_REQUEST_ORIGIN,
-        )
-    except Exception as e:
-        logger.error(e)
-        headers = {}
-
-    session = requests.Session()
-    session.headers.update(headers)
-    return session
-
-
 def runGeocoding(*_):
     print('GEOCODING')
     DF.Flow(
@@ -146,7 +142,7 @@ def runGeocoding(*_):
         DF.filter_rows(lambda r: r.get('status') not in ('NOT_FOUND', )),
         DF.select_fields([AIRTABLE_ID_FIELD, 'id', 'status', 'provider', 'alternate_address', 'accuracy', 'resolved_lat', 'resolved_lon', 'resolved_address', 'resolved_city']),
         DF.set_type('resolved_l.+', type='number', transform=lambda v: float(v) if v is not None else None),
-        geocode(get_session()),
+        geocode(),
         dump_to_airtable({
             (settings.AIRTABLE_STAGING_BASE, settings.AIRTABLE_LOCATION_TABLE): {
                 'resource-name': 'locations',
