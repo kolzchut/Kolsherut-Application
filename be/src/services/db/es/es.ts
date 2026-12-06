@@ -3,6 +3,7 @@ import vars from "../../../vars";
 import logger from "../../logger/logger";
 
 let client: Client | null = null;
+const MAX_LOGGED_QUERY_LENGTH = 300;
 
 const getESClient = () => {
     if (!client) {
@@ -25,10 +26,21 @@ const ESInit = async () => {
 
 const executeESQuery = async (query: object) => {
     const esClient = getESClient();
+    const startedAt = Date.now();
     try {
         return await esClient.search(query);
     } catch (error) {
-        logger.error({service: "DB", message: 'Error executing Elasticsearch query:', payload: error});
+        // Index, query and wait time show which searches fail and whether they waited the full timeout
+        const {index, ...body} = query as { index?: unknown };
+        const err = error as Error;
+        logger.error({service: "DB", message: 'Error executing Elasticsearch query:', payload: {
+            name: err?.name,
+            message: err?.message,
+            stack: err?.stack,
+            index,
+            durationMs: Date.now() - startedAt,
+            query: JSON.stringify(body).slice(0, MAX_LOGGED_QUERY_LENGTH),
+        }});
         throw error;
     }
 }

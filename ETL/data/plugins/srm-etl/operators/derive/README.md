@@ -68,8 +68,8 @@ Two dead stages are commented out in `deriveData`: `to_mapbox` (Mapbox unused) a
 ### Failure handling
 
 `operator()` → `invoke_on(deriveData, 'Upload to DB (Derive)')` (`srm_tools/error_notifier.py`):
-on any exception it e-mails a stack trace to `EMAIL_NOTIFIER_RECIPIENT_LIST` with subject
-`ETL Task - {ENV_NAME} : Upload to DB (Derive) Failed`, then re-raises.
+on any exception it writes an `etl_job_failed` line to the container log, then re-raises so
+Cronicle marks the job as failed and sends its failure email.
 
 ---
 
@@ -86,7 +86,6 @@ The code is environment-agnostic; these variables are what make a run "staging" 
 | `ETL_AIRTABLE_DATAENTRY_BASE` → `AIRTABLE_DATAENTRY_BASE` | Hosts the `Auto Tagging` rules table |
 | `DATAFLOWS_AIRTABLE_APIKEY` → `AIRTABLE_API_KEY` | Airtable token |
 | `ES_HOST`, `ES_PORT`, `ES_HTTP_AUTH` | Which Elasticsearch cluster gets indexed |
-| `EMAIL_NOTIFIER_*` | Failure notifications |
 
 Fixed values in settings: `AIRTABLE_VIEW = 'Grid view'`, `DATA_DUMP_DIR = 'data'`, table names
 (`Organizations`, `Branches`, `Services`, `Locations`, `Responses`, `Situations`, `Stats`,

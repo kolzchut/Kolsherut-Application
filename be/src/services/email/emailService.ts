@@ -3,7 +3,6 @@ import logger from "../logger/logger";
 import vars from "../../vars";
 
 let transporter: Transporter | null = null;
-const env = vars.serverSetups.environment;
 
 export function initEmailService() {
     if(!vars.email.EMAIL_NOTIFIER_SENDER_EMAIL || !vars.email.EMAIL_NOTIFIER_PASSWORD || !vars.email.EMAIL_NOTIFIER_RECIPIENT_LIST.length) {
@@ -21,20 +20,14 @@ export function initEmailService() {
             },
         });
         logger.log({ service: "Email Service", message: 'Email service initialized.' });
-        if (env !== "production") return;
-        const oneWeekMs = 7 * 24 * 60 * 60 * 1000;
-        setInterval(() => {
-            sendEmail({
-                subject: `Kolsherut ${env} - Keep Alive`,
-                body: "This is a weekly keep-alive email from the backend of Kolsherut."
-            }).catch(err => logger.error({ service: "Email Service", message: "Failed to send keep-alive email", payload: err }));
-        }, oneWeekMs);
     }
 }
 
-export async function sendEmail({subject, body,additionalRecipientList}:{
+export async function sendEmail({subject, body, html, additionalRecipientList}:{
     subject: string,
     body: string,
+    // Optional HTML version; mail clients that can't show HTML fall back to body
+    html?: string,
     additionalRecipientList?: string[]}
 ): Promise<void> {
     try {
@@ -49,6 +42,7 @@ export async function sendEmail({subject, body,additionalRecipientList}:{
             to: recipients.join(', '),
             subject,
             text: body,
+            html,
         });
         logger.log({service:"Email Service", message:`Email sent`,payload: subject});
     } catch (err) {
