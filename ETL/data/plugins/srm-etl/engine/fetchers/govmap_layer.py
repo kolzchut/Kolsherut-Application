@@ -34,7 +34,11 @@ def query_layer_features(url, layer_name, field_names, bbox):
         timeout=DEFAULT_TIMEOUT_SECONDS,
     )
     response.raise_for_status()
-    return response.json().get('layers', {}).get(layer_name, [])
+    payload = response.json()
+    # GovMap can answer 200 with an error body; treat a reply without the layer as a failure
+    if layer_name not in (payload.get('layers') or {}):
+        raise ValueError(f'GovMap returned no "{layer_name}" layer: {str(payload)[:300]}')
+    return payload['layers'][layer_name]
 
 
 def collect_layer_features(url, layer_name, field_names, bbox, depth=0):
@@ -59,5 +63,8 @@ def fetch_govmap_layer(url, params, api_spec):
     """
     field_map = api_spec['fields']
     features = collect_layer_features(url, api_spec['layer'], list(field_map), ISRAEL_BBOX)
+    # An empty load would mark every existing row of this source inactive
+    if not features:
+        raise ValueError(f'GovMap layer "{api_spec["layer"]}" returned no features')
     frame = pd.DataFrame(list(features.values()), columns=list(field_map)).rename(columns=field_map)
     return {'frame': frame, 'payload': None}
