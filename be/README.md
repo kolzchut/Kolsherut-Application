@@ -61,7 +61,8 @@ All environment variables are read **only** in [src/vars.ts](src/vars.ts); every
 | `EMAIL_NOTIFIER_SENDER_EMAIL` | — | Gmail address used to send notification emails. Email service is disabled when unset. |
 | `EMAIL_NOTIFIER_PASSWORD` | — | App password for the sender address. |
 | `EMAIL_NOTIFIER_RECIPIENT_LIST` | team list | Comma-separated recipients of notification emails. |
-| `EMAIL_DIGEST_HOURS` | `24` | How often the error and notification digest is emailed. Nothing is sent when there is nothing to report. |
+| `EMAIL_DIGEST_HOURS` | `24` | How often the digest is emailed: card counts (total, added and removed since the last digest, per category, day by day), errors and notifications. |
+| `CARDS_SUMMARY_INDEX` | `srm__cards_daily_summary` | Elasticsearch index where each digest saves that day's card counts and the current card list, so the next digest can show what was added and removed. Created on first use. |
 | `EMAIL_BURST_THRESHOLD` | `15` | Route errors within `EMAIL_BURST_MINUTES` that trigger an immediate burst email. |
 | `EMAIL_BURST_MINUTES` | `15` | Length of the window counted for the burst email. |
 | `SITEMAP_MINIMUM_LAST_MODIFIED_FOR_CARDS` | `2026-02-01T09:00:00` | Floor for the `<lastmod>` value in `/sitemap/cards` — cards modified earlier are reported with this date (no card is excluded). |

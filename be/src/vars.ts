@@ -32,7 +32,9 @@ export default {
             },
             reconnectTimeout: parseInt(process.env.ELASTIC_RECONNECT_TIMEOUT || '5') * 1000,
             indices: indices[process.env.ENV as keyof typeof indices] || indices.dev,
-            autocompleteMinScore: parseFloat(process.env.AUTOCOMPLETE_MIN_SCORE || '5000')
+            autocompleteMinScore: parseFloat(process.env.AUTOCOMPLETE_MIN_SCORE || '5000'),
+            // Daily card counts and the last card list, for the cards section of the digest email
+            cardsSummaryIndex: process.env.CARDS_SUMMARY_INDEX || 'srm__cards_daily_summary'
         }
     },
     defaultParams: {
