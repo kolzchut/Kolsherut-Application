@@ -1,6 +1,6 @@
 import re
 import requests
-import os
+from collections import Counter
 
 import dataflows as DF
 
@@ -52,25 +52,51 @@ def govmap_search(keyword):
     if resp.status_code != 200:
         logger.error(f'GovMap search failed for {keyword!r}: {resp.status_code} {resp.text[:300]}')
         return None
-    results = resp.json().get('results') or []
+    try:
+        payload = resp.json()
+    except ValueError:
+        logger.error(f'GovMap search returned non-JSON for {keyword!r}: {resp.text[:300]}')
+        return None
+    if not isinstance(payload, dict) or payload.get('errors') or 'results' not in payload:
+        # GovMap answers 200 with the reason under "errors" (see engine/fetchers/govmap_layer.py)
+        logger.error(f'GovMap search failed for {keyword!r}: {str(payload)[:300]}')
+        return None
+    results = payload['results'] or []
     if not results:
         return None
     result = results[0]
     layer = (result.get('id') or '').split('|')[1:2]
     accuracy = GOVMAP_LAYER_ACCURACY.get(layer[0]) if layer else None
     point = GOVMAP_POINT.search(result.get('centroid') or result.get('shape') or '')
-    if not accuracy or not point:
+    if not point:
+        logger.error(f'GovMap result without a point for {keyword!r}: {str(result)[:300]}')
+        return None
+    if not accuracy:
         return None
     return dict(accuracy=accuracy, address=result.get('text'), x=float(point.group(1)), y=float(point.group(2)))
 
 
-def geocode():
+def google_city(resp):
+    return (
+        resp.raw.get('locality', {}).get('long_name') or
+        resp.raw.get('administrative_area_level_2', {}).get('long_name') or
+        resp.city
+    )
+
+
+def geocode(stats):
+    """Resolves each row with GovMap, then Google, counting the outcomes in stats.
+
+    A row is marked NOT_FOUND only when Google answers ZERO_RESULTS. When Google
+    refuses the request (a bad key, quota), the row is left without coordinates
+    or city, so the next run tries it again.
+    """
     transformer = Transformer.from_crs('EPSG:2039', 'EPSG:4326', always_xy=True)
     def func(row):
         keyword = row.get('alternate_address') or row.get('id')
-        pluscode = len(keyword) > 4 and keyword[4] == '+'
         if not keyword:
             return
+        pluscode = len(keyword) > 4 and keyword[4] == '+'
         row['status'] = 'VALID'
         row['resolved_lat'] = row['resolved_lon'] = None
 
@@ -86,6 +112,7 @@ def geocode():
             row['provider'] = 'govmap'
             row['resolved_address'] = found['address']
             row['resolved_lon'], row['resolved_lat'] = transformer.transform(found['x'], found['y'])
+            stats['govmap'] += 1
 
         if any(row.get(f) is None for f in ('resolved_lat', 'resolved_lon', 'resolved_address')) \
             or row.get('accuracy') not in ACCURATE_TYPES:
@@ -107,24 +134,25 @@ def geocode():
                 row['accuracy'] = accuracy
                 row['provider'] = 'google'
                 row['resolved_address'] = address
-                row['resolved_city'] = (
-                    resp.raw.get('locality', {}).get('long_name') or 
-                    resp.raw.get('administrative_area_level_2', {}).get('long_name') or 
-                    resp.city
-                )
+                row['resolved_city'] = google_city(resp)
                 row['resolved_lon'], row['resolved_lat'] = resp.lng, resp.lat
-            else:
+                stats['google'] += 1
+            elif resp.status == 'ZERO_RESULTS':
                 row['status'] = 'NOT_FOUND'
+                stats['not_found'] += 1
+            else:
+                logger.error(f'Google geocoding failed for {keyword!r}: {resp.status}')
+                stats['google_failed'] += 1
 
         if row.get('resolved_lat') and row.get('resolved_lon') and not row.get('resolved_city'):
             resp = geocoder.google('{}, {}'.format(row['resolved_lat'], row['resolved_lon']), language='he', key=settings.GOOGLE_MAPS_API_KEY)
             if resp.ok:
-                row['resolved_city'] = (
-                    resp.raw.get('locality', {}).get('long_name') or 
-                    resp.raw.get('administrative_area_level_2', {}).get('long_name') or 
-                    resp.city
-                )
-            if not row.get('resolved_city'):
+                row['resolved_city'] = google_city(resp)
+            elif resp.status != 'ZERO_RESULTS':
+                logger.error(f'Google reverse geocoding failed for {keyword!r}: {resp.status}')
+                stats['city_failed'] += 1
+            # "unknown" only when Google answered; after a refusal the city stays empty and is retried
+            if not row.get('resolved_city') and resp.status in ('OK', 'ZERO_RESULTS'):
                 row['resolved_city'] = 'unknown'
 
         if row.get('resolved_address'):
@@ -135,6 +163,7 @@ def geocode():
 
 def runGeocoding(*_):
     print('GEOCODING')
+    stats = Counter()
     DF.Flow(
         load_from_airtable(settings.AIRTABLE_STAGING_BASE, settings.AIRTABLE_LOCATION_TABLE, settings.AIRTABLE_VIEW, settings.AIRTABLE_API_KEY),
         DF.update_resource(-1, name='locations'),
@@ -142,7 +171,7 @@ def runGeocoding(*_):
         DF.filter_rows(lambda r: r.get('status') not in ('NOT_FOUND', )),
         DF.select_fields([AIRTABLE_ID_FIELD, 'id', 'status', 'provider', 'alternate_address', 'accuracy', 'resolved_lat', 'resolved_lon', 'resolved_address', 'resolved_city']),
         DF.set_type('resolved_l.+', type='number', transform=lambda v: float(v) if v is not None else None),
-        geocode(),
+        geocode(stats),
         dump_to_airtable({
             (settings.AIRTABLE_STAGING_BASE, settings.AIRTABLE_LOCATION_TABLE): {
                 'resource-name': 'locations',
@@ -151,6 +180,7 @@ def runGeocoding(*_):
         }, settings.AIRTABLE_API_KEY),
         DF.dump_to_path('geocode'),
     ).process()
+    print('GEOCODE SUMMARY', dict(stats))
 
 def operator(*_):
     invoke_on(runGeocoding, 'Geocode')
