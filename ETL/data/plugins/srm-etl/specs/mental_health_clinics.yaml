@@ -1,7 +1,7 @@
 name: mental_health_clinics
 description: >-
   תהליך שבועי (רץ על staging מול בסיס Data Import) שמייבא את רשימת מרפאות בריאות הנפש
-  הציבוריות מתוך אתר משרד הבריאות ב-gov.il. כל מרפאה נטענת כסניף: עם כתובת (או שם העיר
+  של משרד הבריאות משכבת "מרפאות בריאות הנפש" ב-GovMap. כל מרפאה נטענת כסניף: עם כתובת (או שם העיר
   כשאין כתובת מלאה), מספרי הטלפון שחולצו מהרשומה, ותיאור המאחד את סוגי ההתערבות, מומחיות
   המרפאה וזמן ההמתנה הממוצע לאינטק. כל סניף מקושר לארגון של קופת החולים שלו — לאומית,
   מכבי, כללית, מאוחדת, או ארגון כללי של משרד הבריאות כשאין שיוך לקופה — כשלכל ארגון
@@ -12,32 +12,25 @@ description: >-
   המצבים "מתמודדי נפש" יחד עם קבוצות הגיל הרלוונטיות, והמענה "שירותי בריאות הנפש".
 
 apis:
-  - name: resolve
-    url: "https://data.gov.il/api/action/package_search"
-    format: json
-    params:
-      q: '"mentalhealthclinics"'
-    provides:
-      name: resource_id
-      extract:
-        op: datagovil_resource_id
-        dataset: mentalhealthclinics
-        resource: "מרפאות בריאות הנפש - משרד הבריאות"
-
+  # The data.gov.il dataset "mentalhealthclinics" was removed in July 2026; the Ministry of
+  # Health now publishes the list only as GovMap layer 101 ("clinicinsurance").
   - name: fetch
-    url: "https://data.gov.il/api/3/action/datastore_search"
-    format: json
-    params:
-      resource_id: "${resolve.resource_id}"
-    paginate: link_next
+    url: "https://www.govmap.gov.il/api/spatial-analysis/layer-features-by-location"
+    format: govmap_layer
+    layer: clinicinsurance
+    # GovMap field -> column name (the names the old data.gov.il dataset used)
+    fields:
+      clinicname: clinic_name
+      adultkids: audience
+      clinic: HMO
+      phone: phone
+      address: street
+      settlement: city
+      intakeavgtime: intake_wait
+      intertype: intervention_type
+      clinicexp: specialization
 
 lookups:
-  hmo_names:
-    1: לאומית
-    2: מכבי
-    3: כללית
-    4: מאוחדת
-    5: כל הקופות
   missing_values:
     - אין מומחיות מיוחדת
     - לא קיים
@@ -86,9 +79,9 @@ outputs:
       - target: age_group
         source: audience
       - target: hmo
-        source: HMO_code
+        source: HMO
         transforms:
-          - {op: lookup_map, lookup: hmo_names}
+          - {op: strip}
           - {op: nullify_values, values: lookups.missing_values}
       - target: phone_numbers
         source: phone
