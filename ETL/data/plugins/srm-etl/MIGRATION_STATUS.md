@@ -56,7 +56,9 @@ exposed loader regressions that the mocks could not see. All fixed and re-verifi
   (`paginate: link_next`) — a deliberate improvement.
 - **tipat / day_care**: the old service flows status-checked the wrong Airtable table;
   the engine's `manage_status` checks the output's own table instead.
-- **mental_health_clinics**: cannot be verified live while the dataset is unpublished (HTTP 403).
+- **mental_health_clinics**: the data.gov.il dataset was removed in July 2026. The spec now reads
+  GovMap layer `clinicinsurance` (`format: govmap_layer`), which has the same fields under other
+  names; the spec's `fields` map renames them back, so the rest of the spec is unchanged.
 - **meser**: the old fetch read only the FIRST data.gov.il page; the new spec paginates — a
   deliberate improvement. The old pluscode computation was dead code (never loaded) and was
   not ported.
