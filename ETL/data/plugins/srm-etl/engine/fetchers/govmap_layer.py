@@ -35,9 +35,9 @@ def query_layer_features(url, layer_name, field_names, bbox):
     )
     response.raise_for_status()
     payload = response.json()
-    # GovMap can answer 200 with an error body; treat a reply without the layer as a failure
-    if layer_name not in (payload.get('layers') or {}):
-        raise ValueError(f'GovMap returned no "{layer_name}" layer: {str(payload)[:300]}')
+    # GovMap answers 200 for an unknown layer: an empty feature list, with the reason under "errors"
+    if payload.get('errors') or layer_name not in (payload.get('layers') or {}):
+        raise ValueError(f'GovMap query of layer "{layer_name}" failed: {str(payload.get("errors") or payload)[:300]}')
     return payload['layers'][layer_name]
 
 
@@ -66,5 +66,10 @@ def fetch_govmap_layer(url, params, api_spec):
     # An empty load would mark every existing row of this source inactive
     if not features:
         raise ValueError(f'GovMap layer "{api_spec["layer"]}" returned no features')
+    # GovMap silently leaves out a field it does not know, which would empty that column
+    returned_fields = set().union(*(attributes.keys() for attributes in features.values()))
+    missing_fields = set(field_map) - returned_fields
+    if missing_fields:
+        raise ValueError(f'GovMap layer "{api_spec["layer"]}" did not return fields: {sorted(missing_fields)}')
     frame = pd.DataFrame(list(features.values()), columns=list(field_map)).rename(columns=field_map)
     return {'frame': frame, 'payload': None}

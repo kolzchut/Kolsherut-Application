@@ -76,8 +76,13 @@ outputs:
     columns:
       - target: name
         source: clinic_name
+      # GovMap has "מבוגרים " next to "מבוגרים"; both must reach the same service and situations.
+      # Only this column is stripped: the branch id hashes the other text as-is, so stripping it
+      # would change the ids of existing Airtable rows.
       - target: age_group
         source: audience
+        transforms:
+          - {op: strip}
       - target: hmo
         source: HMO
         transforms:
