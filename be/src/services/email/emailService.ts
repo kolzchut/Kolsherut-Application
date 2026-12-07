@@ -23,15 +23,20 @@ export function initEmailService() {
     }
 }
 
+/**
+ * Sends an email to the notifier list. Never throws: resolves to false when the
+ * SMTP send failed, so callers can keep what they meant to report. Without email
+ * configuration nothing is sent and it resolves to true.
+ */
 export async function sendEmail({subject, body, html, additionalRecipientList}:{
     subject: string,
     body: string,
     // Optional HTML version; mail clients that can't show HTML fall back to body
     html?: string,
     additionalRecipientList?: string[]}
-): Promise<void> {
+): Promise<boolean> {
     try {
-        if (!transporter) return;
+        if (!transporter) return true;
 
         const recipients = additionalRecipientList
             ? [...additionalRecipientList, vars.email.EMAIL_NOTIFIER_SENDER_EMAIL]
@@ -45,7 +50,9 @@ export async function sendEmail({subject, body, html, additionalRecipientList}:{
             html,
         });
         logger.log({service:"Email Service", message:`Email sent`,payload: subject});
+        return true;
     } catch (err) {
         logger.error({service:"Email Service", message:`Failed to send email` ,payload: `origin error: ${body} current error: ${err}`});
+        return false;
     }
 }
