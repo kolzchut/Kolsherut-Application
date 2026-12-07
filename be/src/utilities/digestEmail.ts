@@ -280,6 +280,6 @@ ${hourRow(data.errorsByHour)}` : ''}
 ${notificationRows ? `<h2 style="font-size:16px;margin:18px 0 8px;">התראות</h2>
 <table cellspacing="0" cellpadding="0" style="border-collapse:collapse;width:100%;background:#ffffff;border:1px solid #e3e6ec;">${notificationRows}</table>` : ''}
 
-<p style="color:#5d6676;font-size:12px;margin-top:20px;">המייל נשלח פעם ביום. ספירת השגיאות נשמרת בזיכרון השרת ומתאפסת כשהוא מאותחל; ספירת הכרטיסים נשמרת ב-Elasticsearch.</p>
+<p style="color:#5d6676;font-size:12px;margin-top:20px;">המייל נשלח פעם ביום, גם כשאין שגיאות. אם הוא לא הגיע, שליחת המיילים מהשרת לא עובדת. ספירת השגיאות נשמרת בזיכרון השרת ומתאפסת כשהוא מאותחל; ספירת הכרטיסים נשמרת ב-Elasticsearch.</p>
 </div></body></html>`;
 };

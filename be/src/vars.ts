@@ -15,6 +15,14 @@ const indices :any = {
     }
 }
 
+// Node runs a timer with a NaN, zero, negative or over-24.8-day delay every 1 ms,
+// which would mail the digest on every error; fall back to a day instead
+const MAX_DIGEST_HOURS = 168;
+const digestHours = (value?: string) => {
+    const hours = parseFloat(value || '24');
+    return Number.isFinite(hours) && hours > 0 && hours <= MAX_DIGEST_HOURS ? hours : 24;
+}
+
 export default {
     serverSetups: {
         origin: process.env.ORIGIN && process.env.ORIGIN.includes(',') ? process.env.ORIGIN.split(',').map(o => o.trim()) : (process.env.ORIGIN || '*'),
@@ -64,7 +72,7 @@ export default {
         EMAIL_NOTIFIER_SENDER_EMAIL:  process.env.EMAIL_NOTIFIER_SENDER_EMAIL,
         EMAIL_NOTIFIER_PASSWORD: process.env.EMAIL_NOTIFIER_PASSWORD,
         EMAIL_NOTIFIER_RECIPIENT_LIST: (process.env.EMAIL_NOTIFIER_RECIPIENT_LIST || "ariel_ohana@webiks.com,eli.rabby@kolzchut.org.il,efrat.shamir@kolzchut.org.il").split(','),
-        EMAIL_DIGEST_HOURS: parseFloat(process.env.EMAIL_DIGEST_HOURS || '24'),
+        EMAIL_DIGEST_HOURS: digestHours(process.env.EMAIL_DIGEST_HOURS),
         EMAIL_BURST_THRESHOLD: parseInt(process.env.EMAIL_BURST_THRESHOLD || '15'),
         EMAIL_BURST_MINUTES: parseFloat(process.env.EMAIL_BURST_MINUTES || '15'),
     },

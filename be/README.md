@@ -61,7 +61,7 @@ All environment variables are read **only** in [src/vars.ts](src/vars.ts); every
 | `EMAIL_NOTIFIER_SENDER_EMAIL` | — | Gmail address used to send notification emails. Email service is disabled when unset. |
 | `EMAIL_NOTIFIER_PASSWORD` | — | App password for the sender address. |
 | `EMAIL_NOTIFIER_RECIPIENT_LIST` | team list | Comma-separated recipients of notification emails. |
-| `EMAIL_DIGEST_HOURS` | `24` | How often the digest is emailed: card counts (total, added and removed since the last digest, per category, day by day), errors and notifications. |
+| `EMAIL_DIGEST_HOURS` | `24` | How often the digest is emailed, above 0 and up to 168 hours; any other value falls back to 24. It holds card counts (total, added and removed since the last digest, per category, day by day), errors and notifications, and is sent even when there are no errors. |
 | `CARDS_SUMMARY_INDEX` | `srm__cards_daily_summary` | Elasticsearch index where each digest saves that day's card counts and the current card list, so the next digest can show what was added and removed. Created on first use. |
 | `EMAIL_BURST_THRESHOLD` | `15` | Route errors within `EMAIL_BURST_MINUTES` that trigger an immediate burst email. |
 | `EMAIL_BURST_MINUTES` | `15` | Length of the window counted for the burst email. |
@@ -72,7 +72,7 @@ Elasticsearch **index names are not env vars** — they are pinned per `ENV` in 
 ## Email notifier
 
 If the `EMAIL_NOTIFIER_*` variables are set, the service sends:
-- **Digest** — every `EMAIL_DIGEST_HOURS`, one HTML email (with a plain-text copy) built in [src/utilities/digestEmail.ts](src/utilities/digestEmail.ts): totals, unhandled route errors by type (count, share, first/last time, top routes), errors by hour of day in Israel time, bot-page (SSR) render count, failures and timings, and queued notifications. It is sent only when there are errors or notifications. Counts are kept in memory, so a pod restart drops them.
+- **Digest** — every `EMAIL_DIGEST_HOURS`, one HTML email (with a plain-text copy) built in [src/utilities/digestEmail.ts](src/utilities/digestEmail.ts): totals, unhandled route errors by type (count, share, first/last time, top routes), errors by hour of day in Israel time, bot-page (SSR) render count, failures and timings, and queued notifications. It is sent even with no errors, so a missing digest means the mailer is broken. If the send fails, the counts are kept for the next digest. Counts are kept in memory, so a pod restart drops them.
 - **Error burst** — sent right away when `EMAIL_BURST_THRESHOLD` unhandled route errors arrive within `EMAIL_BURST_MINUTES` (15 in 15 minutes by default), listing the error types in that window. At most one an hour. In the two weeks before this was added, production peaked at 7 errors in 15 minutes, so it is meant to fire only during an outage, such as Elasticsearch being down.
 
 ## Local development
