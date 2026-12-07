@@ -2,6 +2,7 @@ import {sendEmail} from "../services/email/emailService";
 import vars from "../vars";
 import logger from "../services/logger/logger";
 import {buildDigestHtml, buildDigestSubject, buildDigestText, DigestErrorType, israelHour, routeOf} from "./digestEmail";
+import {collectCardsSummary, CardsSummary} from "./cardsSummary";
 
 const DIGEST_HOURS = vars.email.EMAIL_DIGEST_HOURS;
 const MAX_ERROR_TYPE_LENGTH = 200;
@@ -92,6 +93,12 @@ const resetWindow = () => {
 const sendDigest = async () => {
     if (isSending) return;
     isSending = true;
+    let cards: CardsSummary | null = null;
+    try {
+        cards = await collectCardsSummary();
+    } catch (e) {
+        logger.error({service: "sendTimedEmails", message: "Failed to count cards for the digest", payload: String(e)});
+    }
     const data = {
         environment: vars.serverSetups.environment,
         windowStart,
@@ -101,6 +108,7 @@ const sendDigest = async () => {
         ssrDurationsMs,
         ssrFailures,
         notifications,
+        cards,
     };
 
     try {
