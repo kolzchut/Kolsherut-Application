@@ -88,12 +88,9 @@ const resetWindow = () => {
     windowStart = Date.now();
 }
 
+// Sent even with nothing to report, so a missing email means the mailer is broken, not a quiet day
 const sendDigest = async () => {
     if (isSending) return;
-    if (!notifications.length && !errorTypes.size) {
-        resetWindow();
-        return;
-    }
     isSending = true;
     const data = {
         environment: vars.serverSetups.environment,
@@ -107,12 +104,13 @@ const sendDigest = async () => {
     };
 
     try {
-        await sendEmail({
+        const sent = await sendEmail({
             subject: buildDigestSubject(data),
             body: buildDigestText(data),
             html: buildDigestHtml(data),
         });
-        resetWindow();
+        // On a failed send keep the counts, so the next digest still reports them
+        if (sent) resetWindow();
     } catch (e) {
         logger.error({service: "sendTimedEmails", message: "Failed to send digest email", payload: e});
     } finally {
