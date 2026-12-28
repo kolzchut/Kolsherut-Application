@@ -72,6 +72,12 @@ const sortOrganizationsByBranchCount = (services: IService[]): IService[] => {
     });
 };
 
+// Services share a stack only when both name and description match; spaces and line breaks are not a difference
+const getStackKey = (sourceService: any): string => {
+    const normalize = (text?: string) => (text || '').replace(/\s+/g, ' ').trim();
+    return JSON.stringify([normalize(sourceService.service_name), normalize(sourceService.service_description)]);
+};
+
 const mapElasticsearchHitsToServiceHierarchy = ({elasticsearchResponse, sortByScore, searchedWithOnlyResponse}:{elasticsearchResponse: any, sortByScore: boolean, searchedWithOnlyResponse:boolean}) => {
     const servicesMap = new Map();
 
@@ -85,12 +91,13 @@ const mapElasticsearchHitsToServiceHierarchy = ({elasticsearchResponse, sortBySc
             return innerHit._source;
         });
 
-        if (!servicesMap.has(sourceService.service_name)) {
+        const stackKey = getStackKey(sourceService);
+        if (!servicesMap.has(stackKey)) {
             const newService = createNewService(sourceService);
-            servicesMap.set(sourceService.service_name, newService);
+            servicesMap.set(stackKey, newService);
         }
 
-        const service = servicesMap.get(sourceService.service_name);
+        const service = servicesMap.get(stackKey);
         processBranchesForService(service, sourceBranches);
     });
 
