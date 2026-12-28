@@ -10,6 +10,7 @@ import {setResults} from "../data/dataSlice";
 import fetchResults from "../../services/searchUtilities/fetchResults";
 import {resetFilters, setBackendFilters, setFilters} from "../filter/filterSlice";
 import {IService} from "../../types/serviceType";
+import {mergeSplitStacks} from "./utilities/mergeSplitStacks";
 
 
 const updateFirstResults = async ({startResults}: {
@@ -23,7 +24,7 @@ const updateAllResults = async ({startResults, restResults}: {
     restResults: Promise<IService[]>
 }) => {
     const results = await Promise.all([startResults, restResults]);
-    const combinedResults = results.flat();
+    const combinedResults = mergeSplitStacks(results.flat());
     store.dispatch(setResults(combinedResults));
     store.dispatch(setLoading(false));
     return combinedResults;
