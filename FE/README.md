@@ -374,7 +374,7 @@ Shared behavior (see the rendering section for the full decision flow):
 - `redirects.map` (old card id → new card id) applied first as 301s;
 - stage config also carries legacy rewrites (`/c/… → /p/card/c/…`, `/s/… → results`);
 - HTML responses: `Cache-Control: no-cache, must-revalidate` (so config/SSG updates propagate); hashed static assets (`css|js|images|fonts`): `expires 1y, immutable`;
-- CORS headers + `OPTIONS` short-circuit;
+- no CORS headers: the site only calls itself same-origin, and the BE has its own `ORIGIN` allow-list;
 - bot detection map + `@bot_ssr` proxy;
 - sitemap sub-files proxied to the BE.
 
