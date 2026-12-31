@@ -26,6 +26,11 @@ def split_address_by_city(address, city, accurate):
     return dict(primary=city, secondary=street_address.strip(STRIP_CHARACTERS))
 
 
+def has_city(card):
+    """A located address has no city while Google refuses the lookup (Geocode retries it)."""
+    return bool(card['national_service'] or card['branch_city'])
+
+
 def address_parts(card):
     if card['national_service']:
         return dict(primary=NATIONAL_SERVICE_PRIMARY, secondary=None, national=True)
