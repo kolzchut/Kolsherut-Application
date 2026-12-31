@@ -9,6 +9,7 @@ from srm_tools.hash import hasher
 from srm_tools.logger import logger
 
 from ...airtable.stats_collector import filter_rows_and_count_removed
+from .address_fields import has_city
 from .auto_tagging import apply_auto_tagging, fetch_auto_tagging_rules
 from .duplicate_services_merger import merge_duplicate_services
 from .geo_fields import is_card_location_valid
@@ -22,6 +23,7 @@ from .taxonomy_parents import add_taxonomy_parent_fields
 CARDS_NO_RESPONSES_STAT = 'Processing: Cards: No Responses'
 CARDS_NO_RESPONSE_CATEGORY_STAT = 'Processing: Cards: No Response Category'
 CARDS_INVALID_LOCATION_STAT = 'Processing: Cards: Invalid Location'
+CARDS_NO_CITY_STAT = 'Processing: Cards: No City'
 MESER_SERVICE_MARKER = 'meser-s-'  # "meser" (מס"ר) - the national welfare data source
 INTERMEDIATE_FIELDS_TO_REMOVE = (
     'service_situations', 'branch_situations', 'organization_situations', 'service_responses', 'auto_tagged',
@@ -64,6 +66,17 @@ def remove_intermediate_fields(card):
     return {name: value for name, value in card.items() if name not in INTERMEDIATE_FIELDS_TO_REMOVE}
 
 
+def drop_cards_without_city(cards):
+    """Leave out cards whose address has no city yet, so one of them cannot stop the whole publish."""
+    for card in cards:
+        if not has_city(card):
+            logger.warning(
+                'Card %s skipped, its address has no city: branch %s, address %r',
+                card['card_id'], card['branch_id'], card['branch_orig_address'],
+            )
+    return filter_rows_and_count_removed(CARDS_NO_CITY_STAT, cards, has_city)
+
+
 def enrich_cards_for_search_and_display(cards, situations_lookup, responses_lookup):
     cards = [attach_taxonomy_entries(card, situations_lookup, responses_lookup) for card in cards]
     cards = add_situation_relevance_scores(cards)
@@ -78,6 +91,7 @@ def enrich_cards_for_search_and_display(cards, situations_lookup, responses_look
         for card in cards
     ]
     cards = filter_rows_and_count_removed(CARDS_INVALID_LOCATION_STAT, cards, is_card_location_valid)
+    cards = drop_cards_without_city(cards)
     return [add_presentation_fields(card) for card in cards]
 
 

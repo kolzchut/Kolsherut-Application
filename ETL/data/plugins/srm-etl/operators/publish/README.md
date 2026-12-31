@@ -88,6 +88,10 @@ run_publish_pipeline()
     in the `finally` block after the stats write (so the stats write is audited too) and is
     best-effort: a failure is logged and never fails the pipeline.
 
+15. A card whose address has a location but no city (Google refused the lookup, so Geocode
+    still retries it) is left out, logged and counted in the `Processing: Cards: No City` stat.
+    It used to crash the whole publish.
+
 Everything else - card identity (`card_id = hasher(branch_id, service_id)`), Cards lifecycle,
 autocomplete templates/scoring, ES revision swap - is preserved exactly.
 
