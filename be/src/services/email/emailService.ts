@@ -15,7 +15,7 @@ export function initEmailService() {
             port: vars.email.SMTP_PORT,
             secure: false,
             auth: {
-                user: vars.email.EMAIL_NOTIFIER_SENDER_EMAIL,
+                user: vars.email.EMAIL_NOTIFIER_USERNAME,
                 pass: vars.email.EMAIL_NOTIFIER_PASSWORD,
             },
         });
@@ -38,9 +38,7 @@ export async function sendEmail({subject, body, html, additionalRecipientList}:{
     try {
         if (!transporter) return true;
 
-        const recipients = additionalRecipientList
-            ? [...additionalRecipientList, vars.email.EMAIL_NOTIFIER_SENDER_EMAIL]
-            : vars.email.EMAIL_NOTIFIER_RECIPIENT_LIST.concat(vars.email.EMAIL_NOTIFIER_SENDER_EMAIL || "");
+        const recipients = additionalRecipientList || vars.email.EMAIL_NOTIFIER_RECIPIENT_LIST;
 
         await transporter.sendMail({
             from: vars.email.EMAIL_NOTIFIER_SENDER_EMAIL,

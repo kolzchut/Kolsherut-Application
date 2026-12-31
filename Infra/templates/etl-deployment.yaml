@@ -115,6 +115,11 @@ spec:
                 secretKeyRef:
                   name: {{ include "backend.fullname" . }}-secrets
                   key: CRONICLE_ADMIN_PASS
+            - name: CRONICLE_mail_options__auth__user
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "backend.fullname" . }}-secrets
+                  key: EMAIL_NOTIFIER_USERNAME
             - name: CRONICLE_mail_options__auth__pass
               valueFrom:
                 secretKeyRef:

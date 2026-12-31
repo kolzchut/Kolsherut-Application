@@ -67,9 +67,11 @@ export default {
     },
     yaml_url: "https://raw.githubusercontent.com/kolzchut/openeligibility/refs/heads/main/taxonomy.tx.yaml",
     email: {
-        SMTP_SERVER: 'smtp.gmail.com',
+        SMTP_SERVER: process.env.SMTP_SERVER || 'smtp.gmail.com',
         SMTP_PORT: 587,
         EMAIL_NOTIFIER_SENDER_EMAIL:  process.env.EMAIL_NOTIFIER_SENDER_EMAIL,
+        // SMTP login; falls back to the sender address, which is the login on servers like Gmail
+        EMAIL_NOTIFIER_USERNAME: process.env.EMAIL_NOTIFIER_USERNAME || process.env.EMAIL_NOTIFIER_SENDER_EMAIL,
         EMAIL_NOTIFIER_PASSWORD: process.env.EMAIL_NOTIFIER_PASSWORD,
         EMAIL_NOTIFIER_RECIPIENT_LIST: (process.env.EMAIL_NOTIFIER_RECIPIENT_LIST || "ariel_ohana@webiks.com,eli.rabby@kolzchut.org.il,efrat.shamir@kolzchut.org.il").split(','),
         EMAIL_DIGEST_HOURS: digestHours(process.env.EMAIL_DIGEST_HOURS),

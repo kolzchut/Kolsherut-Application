@@ -30,7 +30,8 @@ secrets:
   CRONICLE_ADMIN_PASS: ""
   
   # --- Email (Merged) ---
-  EMAIL_NOTIFIER_SENDER_EMAIL: "notifier.etl@gmail.com"
+  EMAIL_NOTIFIER_SENDER_EMAIL: "noreply@kolsherut.org.il"
+  EMAIL_NOTIFIER_USERNAME: ""
   EMAIL_NOTIFIER_PASSWORD: ""
   EMAIL_NOTIFIER_RECIPIENT_LIST: ""
 
@@ -108,6 +109,7 @@ backend:
     LOG_TO_FILE: "true"
     LOG_DURATION: "10"
     EMAIL_DIGEST_HOURS: "24"
+    SMTP_SERVER: "smtp.postmarkapp.com"
     EMAIL_NOTIFIER_RECIPIENT_LIST: "ariel_ohana@webiks.com,eli.rabby@kolzchut.org.il"
     SITEMAP_MINIMUM_LAST_MODIFIED_FOR_CARDS: "2026-01-19T09:00:00"
 
@@ -237,10 +239,9 @@ etl:
     CRONICLE_ip: "0.0.0.0" 
     CRONICLE_server__port: "3012"    
     CRONICLE_web_socket_use_hostnames: "1"    
-    CRONICLE_email_from: "notifier.etl@gmail.com"
-    CRONICLE_smtp_hostname: "smtp.gmail.com"
+    CRONICLE_email_from: "noreply@kolsherut.org.il"
+    CRONICLE_smtp_hostname: "smtp.postmarkapp.com"
     CRONICLE_smtp_port: "587"
-    CRONICLE_mail_options__auth__user: "notifier.etl@gmail.com"
     CRONICLE_secret_key: "" # MUST BE PROVIDED VIA SECRETS FILE
 
     # Publish-operator Airtable audit repository. Unset FULL_NAME = audit disabled.

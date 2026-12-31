@@ -1,12 +1,12 @@
 {
     "base_app_url": "http://localhost:3012",
-    "email_from": "notifier.etl@gmail.com",
-    "smtp_hostname": "smtp.gmail.com",
+    "email_from": "noreply@kolsherut.org.il",
+    "smtp_hostname": "smtp.postmarkapp.com",
     "smtp_port": 587,
     "mail_options": {
         "secure": false,
         "auth": {
-        "user": "notifier.etl@gmail.com",
+        "user": "PLACEHOLDER_SMTP_USERNAME",
         "pass": "PLACEHOLDER_SMTP_PASSWORD"
         },
         "connectionTimeout": 10000,

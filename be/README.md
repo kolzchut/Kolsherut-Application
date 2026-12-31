@@ -12,7 +12,7 @@ The service is **read-only** with respect to data: it never writes to Elasticsea
 | **Frontend (FE)** | serves | The React frontend calls `/search`, `/autocomplete`, `/card`, `/logs`, `/siteMapForModal`. CORS origin is controlled by `ORIGIN`. |
 | **Itself, via Puppeteer (SSR)** | reads | `/ssr/*` launches headless Chromium, renders the frontend page for the requested URL, and returns the resulting HTML (used for crawlers/bots). |
 | **openeligibility taxonomy (GitHub)** | reads | Taxonomy sitemaps fetch `taxonomy.tx.yaml` from the kolzchut/openeligibility repo (URL in [src/vars.ts](src/vars.ts)). |
-| **Gmail SMTP** | sends | Error notifications and a weekly keep-alive email via nodemailer (see "Email notifier" below). |
+| **SMTP server (Postmark)** | sends | Error digest and burst emails via nodemailer (see "Email notifier" below). |
 
 ## Routes
 
@@ -58,8 +58,10 @@ All environment variables are read **only** in [src/vars.ts](src/vars.ts); every
 | `VERBOSE` | `false` | `true` enables verbose console logging (`logger.log`). |
 | `LOG_TO_FILE` | `false` | `true` additionally writes logs to the `logs/` folder. |
 | `LOG_DURATION` | `10` | Log-file rotation window, minutes. |
-| `EMAIL_NOTIFIER_SENDER_EMAIL` | — | Gmail address used to send notification emails. Email service is disabled when unset. |
-| `EMAIL_NOTIFIER_PASSWORD` | — | App password for the sender address. |
+| `SMTP_SERVER` | `smtp.gmail.com` | SMTP host, reached on port 587 with STARTTLS. `smtp.postmarkapp.com` in the cluster. |
+| `EMAIL_NOTIFIER_SENDER_EMAIL` | — | From address of the notification emails. Email service is disabled when unset. |
+| `EMAIL_NOTIFIER_USERNAME` | the sender address | SMTP username. With Postmark it is the server token, so treat it as a secret. |
+| `EMAIL_NOTIFIER_PASSWORD` | — | SMTP password. With Postmark, the same server token. Email service is disabled when unset. |
 | `EMAIL_NOTIFIER_RECIPIENT_LIST` | team list | Comma-separated recipients of notification emails. |
 | `EMAIL_DIGEST_HOURS` | `24` | How often the digest is emailed, above 0 and up to 168 hours; any other value falls back to 24. It holds card counts (total, added and removed since the last digest, per category, day by day), errors and notifications, and is sent even when there are no errors. |
 | `CARDS_SUMMARY_INDEX` | `srm__cards_daily_summary` | Elasticsearch index where each digest saves that day's card counts and the current card list, so the next digest can show what was added and removed. Created on first use. |
